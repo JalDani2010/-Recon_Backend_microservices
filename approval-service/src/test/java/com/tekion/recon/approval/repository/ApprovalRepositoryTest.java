@@ -19,9 +19,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DataJpaTest
+@DataJpaTest(excludeAutoConfiguration = KafkaAutoConfiguration.class)
 @ActiveProfiles("test")
 @Import(TestConfig.class)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 class ApprovalRepositoryTest {
     
     @Autowired

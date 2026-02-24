@@ -38,8 +38,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     @Query("SELECT COUNT(v) FROM Vehicle v WHERE v.currentStage = :stage")
     Long countByStage(@Param("stage") StageType stage);
 
-    @Query("SELECT AVG(CAST(CURRENT_DATE - v.purchaseDate AS double)) FROM Vehicle v " +
-           "WHERE v.isFrontlineReady = false")
+    @Query(value = "SELECT AVG(DATEDIFF('DAY', v.purchase_date, CURRENT_DATE)) FROM vehicles v " +
+           "WHERE v.is_frontline_ready = false", nativeQuery = true)
     Double calculateAverageDaysInRecon();
 }
 

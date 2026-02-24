@@ -20,9 +20,10 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DataJpaTest
+@DataJpaTest(excludeAutoConfiguration = KafkaAutoConfiguration.class)
 @ActiveProfiles("test")
 @Import(TestConfig.class)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 class VehicleRepositoryTest {
     
     @Autowired
