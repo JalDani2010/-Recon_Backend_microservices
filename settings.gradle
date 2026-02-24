@@ -1,0 +1,9 @@
+rootProject.name = 'Recon_Backend'
+
+include 'shared'
+include 'api-gateway'
+include 'vehicle-service'
+include 'task-service'
+include 'approval-service'
+include 'audit-service'
+include 'auth-service'

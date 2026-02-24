@@ -1,0 +1,223 @@
+version: '3.8'
+
+services:
+  # Infrastructure Services
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    container_name: recon-zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - recon-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: recon-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    depends_on:
+      - zookeeper
+    networks:
+      - recon-network
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: recon-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: recon_ai
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - recon-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Microservices
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: recon-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      VEHICLE_SERVICE_URL: http://vehicle-service:8081
+      TASK_SERVICE_URL: http://task-service:8082
+      APPROVAL_SERVICE_URL: http://approval-service:8083
+      AI_SERVICE_URL: http://ai-service-python:8084
+      AUDIT_SERVICE_URL: http://audit-service:8085
+      AUTH_SERVICE_URL: http://auth-service:8086
+    depends_on:
+      - vehicle-service
+      - task-service
+      - approval-service
+      - ai-service-python
+      - auth-service
+    networks:
+      - recon-network
+
+  vehicle-service:
+    build:
+      context: ./vehicle-service
+      dockerfile: Dockerfile
+    container_name: recon-vehicle-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recon_ai
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - recon-network
+
+  task-service:
+    build:
+      context: ./task-service
+      dockerfile: Dockerfile
+    container_name: recon-task-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recon_ai
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - recon-network
+
+  approval-service:
+    build:
+      context: ./approval-service
+      dockerfile: Dockerfile
+    container_name: recon-approval-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recon_ai
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - recon-network
+
+  ai-service-python:
+    build:
+      context: ../Recon_AI_Service
+      dockerfile: Dockerfile
+    container_name: recon-ai-service-python
+    ports:
+      - "8084:8084"
+    environment:
+      # Groq AI Configuration
+      GROQ_API_KEY: ${GROQ_API_KEY:-your-groq-api-key-here}
+      GROQ_API_URL: https://api.groq.com/openai/v1
+      GROQ_MODEL: llama-3.3-70b-versatile
+
+      # Java Service URLs
+      VEHICLE_SERVICE_URL: http://vehicle-service:8081
+      APPROVAL_SERVICE_URL: http://approval-service:8083
+      TASK_SERVICE_URL: http://task-service:8082
+
+      # Cache Configuration
+      CONTEXT_CACHE_TTL: 30
+      RESPONSE_CACHE_TTL: 3600
+
+      # Rate Limiting
+      RATE_LIMIT_PER_MINUTE: 10
+      RATE_LIMIT_PER_HOUR: 100
+
+      # Logging
+      LOG_LEVEL: INFO
+    depends_on:
+      - vehicle-service
+      - approval-service
+      - task-service
+    networks:
+      - recon-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+
+  audit-service:
+    build:
+      context: ./audit-service
+      dockerfile: Dockerfile
+    container_name: recon-audit-service
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recon_ai
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - recon-network
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: recon-auth-service
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recon_ai
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      JWT_SECRET: recon-ai-secret-key-for-jwt-token-generation-2024
+      JWT_EXPIRATION: 86400000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - recon-network
+
+networks:
+  recon-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+

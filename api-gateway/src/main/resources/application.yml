@@ -1,0 +1,89 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  
+  cloud:
+    gateway:
+      routes:
+        # Auth Service Routes (Public - No JWT validation)
+        - id: auth-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - StripPrefix=0
+
+        # Vehicle Service Routes (Protected)
+        - id: vehicle-service
+          uri: ${VEHICLE_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/vehicles/**, /api/dashboard/**
+          filters:
+            - StripPrefix=0
+            - JwtAuthenticationFilter
+
+        # Task Service Routes (Protected)
+        - id: task-service
+          uri: ${TASK_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/tasks/**
+          filters:
+            - StripPrefix=0
+            - JwtAuthenticationFilter
+
+        # Approval Service Routes (Protected)
+        - id: approval-service
+          uri: ${APPROVAL_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/approvals/**
+          filters:
+            - StripPrefix=0
+            - JwtAuthenticationFilter
+
+        # Python AI Service Routes (Protected)
+        # Endpoints: /api/chat, /api/ai/recommend-approval, /api/ai/suggest-actions
+        - id: ai-service-python
+          uri: ${AI_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/chat/**, /api/ai/**
+          filters:
+            - StripPrefix=0
+            - JwtAuthenticationFilter
+
+        # Audit Service Routes (Protected)
+        - id: audit-service
+          uri: ${AUDIT_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/audit/**
+          filters:
+            - StripPrefix=0
+            - JwtAuthenticationFilter
+
+      # Default filters to prevent duplicate CORS headers
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin, RETAIN_FIRST
+
+# Actuator endpoints for health checks
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# Logging
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty: INFO
+
+# Auth Service Configuration
+auth:
+  service:
+    url: ${AUTH_SERVICE_URL:http://localhost:8086}
+

@@ -1,0 +1,15 @@
+package com.tekion.recon.shared.enums;
+
+public enum ActionType {
+    VEHICLE_CREATED,
+    VEHICLE_UPDATED,
+    STAGE_CHANGED,
+    TASK_CREATED,
+    TASK_UPDATED,
+    TASK_COMPLETED,
+    APPROVAL_REQUESTED,
+    APPROVAL_APPROVED,
+    APPROVAL_REJECTED,
+    AI_RECOMMENDATION_GENERATED
+}
+

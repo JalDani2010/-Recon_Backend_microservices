@@ -1,0 +1,1261 @@
+openapi: 3.0.3
+info:
+  title: Recon AI Copilot API
+  description: |
+    Complete API documentation for the Recon AI Copilot backend system.
+    A microservices-based vehicle reconditioning workflow management platform.
+    
+    **Base URL**: http://localhost:8080 (API Gateway)
+    
+    **Authentication**: All endpoints (except /api/auth/*) require JWT Bearer token in Authorization header.
+    
+    **Test Credentials**:
+    - admin / admin123 (ADMIN)
+    - manager / manager123 (RECON_MANAGER)
+    - technician / tech123 (TECHNICIAN)
+    - sales / sales123 (USED_CAR_MANAGER)
+  version: 1.0.0
+  contact:
+    name: Tekion Recon Team
+    email: recon@tekion.com
+
+servers:
+  - url: http://localhost:8080
+    description: API Gateway (All Services)
+  - url: http://localhost:8081
+    description: Vehicle Service (Direct)
+  - url: http://localhost:8082
+    description: Task Service (Direct)
+  - url: http://localhost:8083
+    description: Approval Service (Direct)
+  - url: http://localhost:8084
+    description: AI Service (Direct)
+  - url: http://localhost:8085
+    description: Audit Service (Direct)
+  - url: http://localhost:8086
+    description: Auth Service (Direct)
+
+tags:
+  - name: Authentication
+    description: User authentication and JWT token management
+  - name: Vehicles
+    description: Vehicle management and tracking
+  - name: Dashboard
+    description: Dashboard metrics and analytics
+  - name: Tasks
+    description: Task creation, assignment, and tracking
+  - name: Approvals
+    description: Approval workflow with AI recommendations
+  - name: AI Chat
+    description: AI-powered chat assistant
+  - name: Audit
+    description: Audit logs and event tracking
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ==================== AUTHENTICATION ====================
+  /api/auth/signup:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      description: Create a new user account with username, password, and role
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+                - fullName
+                - email
+                - role
+              properties:
+                username:
+                  type: string
+                  example: "john.doe"
+                password:
+                  type: string
+                  format: password
+                  example: "password123"
+                fullName:
+                  type: string
+                  example: "John Doe"
+                email:
+                  type: string
+                  format: email
+                  example: "john.doe@tekion.com"
+                role:
+                  type: string
+                  enum: [ADMIN, RECON_MANAGER, TECHNICIAN, USED_CAR_MANAGER]
+                  example: "RECON_MANAGER"
+      responses:
+        '200':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /api/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login user
+      description: Authenticate user and receive JWT token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: "manager"
+                password:
+                  type: string
+                  format: password
+                  example: "manager123"
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+
+  /api/auth/validate:
+    get:
+      tags:
+        - Authentication
+      summary: Validate JWT token
+      description: Check if the provided JWT token is valid
+      parameters:
+        - in: header
+          name: Authorization
+          required: true
+          schema:
+            type: string
+            example: "Bearer eyJhbGciOiJIUzI1NiJ9..."
+      responses:
+        '200':
+          description: Token validation result
+          content:
+            application/json:
+              schema:
+                type: boolean
+                example: true
+
+  # ==================== VEHICLES ====================
+  /api/vehicles:
+    get:
+      tags:
+        - Vehicles
+      summary: Get all vehicles
+      description: Retrieve all vehicles in reconditioning process
+      responses:
+        '200':
+          description: List of vehicles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VehicleResponse'
+
+    post:
+      tags:
+        - Vehicles
+      summary: Add new vehicle
+      description: Add a new vehicle to the reconditioning process
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+      responses:
+        '201':
+          description: Vehicle created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+
+  /api/vehicles/{vin}:
+    get:
+      tags:
+        - Vehicles
+      summary: Get vehicle by VIN
+      description: Retrieve detailed information about a specific vehicle
+      parameters:
+        - in: path
+          name: vin
+          required: true
+          schema:
+            type: string
+          example: "1HGBH41JXMN109186"
+      responses:
+        '200':
+          description: Vehicle details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '404':
+          description: Vehicle not found
+
+    put:
+      tags:
+        - Vehicles
+      summary: Update vehicle
+      description: Update vehicle information
+      parameters:
+        - in: path
+          name: vin
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+      responses:
+        '200':
+          description: Vehicle updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+
+  /api/vehicles/{vin}/timeline:
+    get:
+      tags:
+        - Vehicles
+      summary: Get vehicle timeline
+      description: Retrieve complete timeline of vehicle reconditioning stages
+      parameters:
+        - in: path
+          name: vin
+          required: true
+          schema:
+            type: string
+          example: "1HGBH41JXMN109186"
+      responses:
+        '200':
+          description: Vehicle timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineResponse'
+
+  /api/vehicles/{vin}/stage:
+    put:
+      tags:
+        - Vehicles
+      summary: Update vehicle stage
+      description: Move vehicle to a different reconditioning stage
+      parameters:
+        - in: path
+          name: vin
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - newStage
+                - userId
+              properties:
+                newStage:
+                  type: string
+                  enum: [ACQUISITION, INTERNAL_WORK, VENDOR_WORK, APPROVAL_PENDING, FINAL_QC, FRONTLINE_READY]
+                  example: "INTERNAL_WORK"
+                userId:
+                  type: integer
+                  format: int64
+                  example: 2
+      responses:
+        '200':
+          description: Stage updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+
+  # ==================== DASHBOARD ====================
+  /api/dashboard:
+    get:
+      tags:
+        - Dashboard
+      summary: Get dashboard metrics
+      description: Retrieve comprehensive dashboard metrics including vehicle counts, average days, and stage distribution
+      responses:
+        '200':
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+
+  # ==================== TASKS ====================
+  /api/tasks:
+    get:
+      tags:
+        - Tasks
+      summary: Get all tasks
+      description: Retrieve all tasks across all vehicles
+      responses:
+        '200':
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskResponse'
+
+    post:
+      tags:
+        - Tasks
+      summary: Create new task
+      description: Create a new task for a vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+      responses:
+        '201':
+          description: Task created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+
+  /api/tasks/{taskId}:
+    get:
+      tags:
+        - Tasks
+      summary: Get task by ID
+      description: Retrieve detailed information about a specific task
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Task details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+
+  /api/tasks/vehicle/{vehicleId}:
+    get:
+      tags:
+        - Tasks
+      summary: Get tasks by vehicle ID
+      description: Retrieve all tasks for a specific vehicle
+      parameters:
+        - in: path
+          name: vehicleId
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: List of tasks for the vehicle
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskResponse'
+
+  /api/tasks/vin/{vin}:
+    get:
+      tags:
+        - Tasks
+      summary: Get tasks by VIN
+      description: Retrieve all tasks for a specific VIN
+      parameters:
+        - in: path
+          name: vin
+          required: true
+          schema:
+            type: string
+          example: "1HGBH41JXMN109186"
+      responses:
+        '200':
+          description: List of tasks for the VIN
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskResponse'
+
+  /api/tasks/status/{status}:
+    get:
+      tags:
+        - Tasks
+      summary: Get tasks by status
+      description: Retrieve all tasks with a specific status
+      parameters:
+        - in: path
+          name: status
+          required: true
+          schema:
+            type: string
+            enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED]
+          example: "PENDING"
+      responses:
+        '200':
+          description: List of tasks with the specified status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskResponse'
+
+  /api/tasks/{taskId}/assign:
+    put:
+      tags:
+        - Tasks
+      summary: Assign task to user
+      description: Assign a task to a specific user
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+              properties:
+                userId:
+                  type: integer
+                  format: int64
+                  example: 2
+      responses:
+        '200':
+          description: Task assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+
+  /api/tasks/{taskId}/status:
+    put:
+      tags:
+        - Tasks
+      summary: Update task status
+      description: Update the status of a task
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED]
+                  example: "COMPLETED"
+                completionNotes:
+                  type: string
+                  example: "Task completed successfully"
+                actualHours:
+                  type: number
+                  format: double
+                  example: 2.5
+      responses:
+        '200':
+          description: Task status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+
+  # ==================== APPROVALS ====================
+  /api/approvals:
+    get:
+      tags:
+        - Approvals
+      summary: Get all approvals
+      description: Retrieve all approval requests
+      responses:
+        '200':
+          description: List of approvals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalResponse'
+
+    post:
+      tags:
+        - Approvals
+      summary: Create approval request
+      description: Create a new approval request with AI recommendation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '200':
+          description: Approval request created with AI recommendation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+
+  /api/approvals/{approvalId}:
+    get:
+      tags:
+        - Approvals
+      summary: Get approval by ID
+      description: Retrieve detailed information about a specific approval
+      parameters:
+        - in: path
+          name: approvalId
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Approval details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+
+  /api/approvals/vehicle/{vehicleId}:
+    get:
+      tags:
+        - Approvals
+      summary: Get approvals by vehicle ID
+      description: Retrieve all approvals for a specific vehicle
+      parameters:
+        - in: path
+          name: vehicleId
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: List of approvals for the vehicle
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalResponse'
+
+  /api/approvals/status/{status}:
+    get:
+      tags:
+        - Approvals
+      summary: Get approvals by status
+      description: Retrieve all approvals with a specific status
+      parameters:
+        - in: path
+          name: status
+          required: true
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+          example: "PENDING"
+      responses:
+        '200':
+          description: List of approvals with the specified status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalResponse'
+
+  /api/approvals/pending:
+    get:
+      tags:
+        - Approvals
+      summary: Get pending approvals
+      description: Retrieve all pending approval requests
+      responses:
+        '200':
+          description: List of pending approvals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalResponse'
+
+  /api/approvals/{approvalId}/decide:
+    put:
+      tags:
+        - Approvals
+      summary: Make approval decision
+      description: Approve or reject an approval request
+      parameters:
+        - in: path
+          name: approvalId
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - decision
+                - approvedByUserId
+              properties:
+                decision:
+                  type: string
+                  enum: [APPROVED, REJECTED]
+                  example: "APPROVED"
+                decisionNotes:
+                  type: string
+                  example: "Approved based on AI recommendation"
+                approvedByUserId:
+                  type: integer
+                  format: int64
+                  example: 2
+      responses:
+        '200':
+          description: Decision recorded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+
+  # ==================== AI CHAT ====================
+  /api/chat:
+    post:
+      tags:
+        - AI Chat
+      summary: Chat with AI assistant
+      description: Send a message to the AI assistant and receive a response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                message:
+                  type: string
+                  example: "What is the average time in recon?"
+                context:
+                  type: string
+                  example: "dashboard"
+      responses:
+        '200':
+          description: AI response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  response:
+                    type: string
+                    example: "The average time in recon is 5.2 days."
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /api/chat/health:
+    get:
+      tags:
+        - AI Chat
+      summary: AI service health check
+      description: Check if the AI service is running
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "AI Service is running"
+
+  # ==================== AUDIT ====================
+  /api/audit:
+    get:
+      tags:
+        - Audit
+      summary: Get all audit logs
+      description: Retrieve all audit logs from the system
+      responses:
+        '200':
+          description: List of audit logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+
+  /api/audit/entity-type/{entityType}:
+    get:
+      tags:
+        - Audit
+      summary: Get audit logs by entity type
+      description: Retrieve audit logs for a specific entity type
+      parameters:
+        - in: path
+          name: entityType
+          required: true
+          schema:
+            type: string
+          example: "VEHICLE"
+      responses:
+        '200':
+          description: List of audit logs for the entity type
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+
+  /api/audit/entity/{entityId}:
+    get:
+      tags:
+        - Audit
+      summary: Get audit logs by entity ID
+      description: Retrieve audit logs for a specific entity
+      parameters:
+        - in: path
+          name: entityId
+          required: true
+          schema:
+            type: string
+          example: "1"
+      responses:
+        '200':
+          description: List of audit logs for the entity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /api/auth/login
+
+  schemas:
+    # ==================== AUTH SCHEMAS ====================
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiUkVDT05fTUFOQUdFUiIsInVzZXJJZCI6Miwic3ViIjoibWFuYWdlciIsImlhdCI6MTc3MTgzNjA3OCwiZXhwIjoxNzcxOTIyNDc4fQ.S618jW1cT_UE052N0twXs03vXABNUlidMxIMkC3PSe0"
+        type:
+          type: string
+          example: "Bearer"
+        userId:
+          type: integer
+          format: int64
+          example: 2
+        username:
+          type: string
+          example: "manager"
+        fullName:
+          type: string
+          example: "John Manager"
+        email:
+          type: string
+          example: "manager@tekion.com"
+        role:
+          type: string
+          enum: [ADMIN, RECON_MANAGER, TECHNICIAN, USED_CAR_MANAGER]
+          example: "RECON_MANAGER"
+
+    # ==================== VEHICLE SCHEMAS ====================
+    VehicleRequest:
+      type: object
+      required:
+        - vin
+        - make
+        - model
+        - year
+        - purchaseDate
+      properties:
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        make:
+          type: string
+          example: "Honda"
+        model:
+          type: string
+          example: "Accord"
+        year:
+          type: integer
+          example: 2021
+        color:
+          type: string
+          example: "Black"
+        mileage:
+          type: integer
+          example: 65000
+        purchaseDate:
+          type: string
+          format: date
+          example: "2026-02-20"
+        estimatedCost:
+          type: number
+          format: double
+          example: 2500.00
+
+    VehicleResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        make:
+          type: string
+          example: "Honda"
+        model:
+          type: string
+          example: "Accord"
+        year:
+          type: integer
+          example: 2021
+        color:
+          type: string
+          example: "Black"
+        mileage:
+          type: integer
+          example: 65947
+        purchaseDate:
+          type: string
+          format: date
+          example: "2026-02-20"
+        currentStage:
+          type: string
+          enum: [ACQUISITION, INTERNAL_WORK, VENDOR_WORK, APPROVAL_PENDING, FINAL_QC, FRONTLINE_READY]
+          example: "ACQUISITION"
+        stageEnteredAt:
+          type: string
+          format: date-time
+          example: "2026-02-22T08:36:38.916663"
+        estimatedCompletionDate:
+          type: string
+          format: date
+          nullable: true
+        estimatedCost:
+          type: number
+          format: double
+          example: 2374.02
+        actualCost:
+          type: number
+          format: double
+          nullable: true
+        isFrontlineReady:
+          type: boolean
+          example: false
+        blockerType:
+          type: string
+          enum: [NONE, PARTS_HOLD, VENDOR_DELAY, APPROVAL_PENDING, QUALITY_ISSUE]
+          example: "NONE"
+        blockerDescription:
+          type: string
+          nullable: true
+        daysInRecon:
+          type: integer
+          example: 3
+        daysInCurrentStage:
+          type: integer
+          example: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TimelineResponse:
+      type: object
+      properties:
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        stages:
+          type: array
+          items:
+            type: object
+            properties:
+              stage:
+                type: string
+                example: "ACQUISITION"
+              enteredAt:
+                type: string
+                format: date-time
+              exitedAt:
+                type: string
+                format: date-time
+                nullable: true
+              daysInStage:
+                type: integer
+                example: 2
+
+    DashboardResponse:
+      type: object
+      properties:
+        totalVehicles:
+          type: integer
+          example: 9
+        vehiclesInRecon:
+          type: integer
+          example: 9
+        frontlineReady:
+          type: integer
+          example: 0
+        averageDaysInRecon:
+          type: number
+          format: double
+          example: 5.2
+        vehiclesByStage:
+          type: object
+          additionalProperties:
+            type: integer
+          example:
+            ACQUISITION: 2
+            INTERNAL_WORK: 3
+            VENDOR_WORK: 2
+            APPROVAL_PENDING: 1
+            FINAL_QC: 1
+            FRONTLINE_READY: 0
+        vehiclesWithBlockers:
+          type: integer
+          example: 3
+
+    # ==================== TASK SCHEMAS ====================
+    TaskRequest:
+      type: object
+      required:
+        - vehicleId
+        - vin
+        - title
+        - priority
+        - estimatedHours
+      properties:
+        vehicleId:
+          type: integer
+          format: int64
+          example: 1
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        title:
+          type: string
+          example: "Oil Change"
+        description:
+          type: string
+          example: "Change engine oil and filter"
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
+          example: "MEDIUM"
+        assignedToUserId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 2
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        estimatedHours:
+          type: number
+          format: double
+          example: 1.5
+
+    TaskResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        vehicleId:
+          type: integer
+          format: int64
+          example: 1
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        title:
+          type: string
+          example: "Oil Change"
+        description:
+          type: string
+          example: "Change engine oil and filter"
+        status:
+          type: string
+          enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED]
+          example: "COMPLETED"
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
+          example: "MEDIUM"
+        assignedToUserId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 2
+        assignedToUsername:
+          type: string
+          nullable: true
+          example: "technician"
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completionNotes:
+          type: string
+          nullable: true
+        estimatedHours:
+          type: number
+          format: double
+          example: 1.5
+        actualHours:
+          type: number
+          format: double
+          nullable: true
+          example: 1.2
+        isOverdue:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ==================== APPROVAL SCHEMAS ====================
+    ApprovalRequest:
+      type: object
+      required:
+        - vehicleId
+        - vin
+        - type
+        - title
+        - requestedAmount
+        - requestedByUserId
+      properties:
+        vehicleId:
+          type: integer
+          format: int64
+          example: 1
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        type:
+          type: string
+          enum: [REPAIR_ESTIMATE, VENDOR_SELECTION, PRICE_ADJUSTMENT, EXCEPTION_REQUEST]
+          example: "REPAIR_ESTIMATE"
+        title:
+          type: string
+          example: "Engine Repair Estimate"
+        description:
+          type: string
+          example: "Minor engine repair needed"
+        requestedAmount:
+          type: number
+          format: double
+          example: 2000.00
+        requestedByUserId:
+          type: integer
+          format: int64
+          example: 2
+
+    ApprovalResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        vehicleId:
+          type: integer
+          format: int64
+          example: 1
+        vin:
+          type: string
+          example: "1HGBH41JXMN109186"
+        type:
+          type: string
+          enum: [REPAIR_ESTIMATE, VENDOR_SELECTION, PRICE_ADJUSTMENT, EXCEPTION_REQUEST]
+          example: "REPAIR_ESTIMATE"
+        title:
+          type: string
+          example: "Engine Repair Estimate"
+        description:
+          type: string
+          example: "Minor engine repair needed"
+        requestedAmount:
+          type: number
+          format: double
+          example: 2000.00
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+          example: "PENDING"
+        requestedByUserId:
+          type: integer
+          format: int64
+          example: 2
+        requestedByUsername:
+          type: string
+          example: "manager"
+        approvedByUserId:
+          type: integer
+          format: int64
+          nullable: true
+        approvedByUsername:
+          type: string
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        decisionNotes:
+          type: string
+          nullable: true
+        aiRecommendation:
+          type: string
+          enum: [APPROVE, REJECT]
+          example: "APPROVE"
+        aiConfidenceScore:
+          type: number
+          format: double
+          example: 0.85
+        aiReasoning:
+          type: string
+          example: "Standard approval request within normal parameters."
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ==================== AUDIT SCHEMAS ====================
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        actionType:
+          type: string
+          example: "STAGE_CHANGED"
+        entityType:
+          type: string
+          example: "VEHICLE"
+        entityId:
+          type: string
+          example: "1"
+        userId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 2
+        username:
+          type: string
+          nullable: true
+          example: "manager"
+        details:
+          type: string
+          example: "Vehicle stage changed from ACQUISITION to INTERNAL_WORK"
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            vin: "1HGBH41JXMN109186"
+            previousStage: "ACQUISITION"
+            newStage: "INTERNAL_WORK"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-02-23T08:36:38.916663"
+
